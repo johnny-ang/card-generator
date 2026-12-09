@@ -515,8 +515,8 @@ select:disabled { opacity: 0.4; cursor: not-allowed; }
 
 <script>
 // ── 設定 ──
-const API_URL = "https://script.google.com/macros/s/AKfycbwAUf5zl_5qVldCIPH7dXExhQje262V567JsbxB7y-uhsFSYGB409tkVRmYFZ1FtPZu/exec";
-const BG_URL  = "https://raw.githubusercontent.com/johnny-ang/card-generator/main/202609%E5%BA%95%E5%9C%96.jpg";
+const API_URL = "https://script.google.com/macros/s/AKfycbwKT_sonAy_Bk_rzGEd8TDmp_xIPya4ykOtsOSsJzkAXnX1O1zfcoc87LDp7GIQ9VtU/exec";
+const BG_URL  = "https://raw.githubusercontent.com/johnny-ang/card-generator/main/background.jpg";
 
 // 品牌 Logo 對應表
 const BRAND_LOGOS = {
@@ -545,7 +545,10 @@ async function loadAgents() {
   try {
     const res  = await fetch(`${API_URL}?action=getAgents`);
     const data = await res.json();
-    agents = data.agents || [];
+    if (!Array.isArray(data.agents) || data.agents.length === 0) {
+      throw new Error(data.error || 'API 回傳的名單是空的');
+    }
+    agents = data.agents;
     // 確認 branch 欄位是否正確
     console.log('業務資料範例：', JSON.stringify(agents[0]));
 
@@ -573,7 +576,8 @@ async function loadAgents() {
     const branchSelect = document.getElementById('branch-select');
     branchSelect.innerHTML = '<option value="">— 載入失敗，請重新整理 —</option>';
     branchSelect.style.display = 'block';
-    setStatus('無法載入業務資料，請重新整理頁面', 'err');
+    console.error('載入業務資料失敗：', e);
+    setStatus('無法載入業務資料：' + e.message, 'err');
   }
 }
 
@@ -703,6 +707,10 @@ function syncDistrictInput() {
   // 手動輸入時同步值，供 generateCard 讀取
 }
 
+function syncHouseTypeInput() {
+  // 手動輸入時由 getHouseType() 直接讀取欄位值，這裡不需額外處理
+}
+
 function getDistrict() {
   const select = document.getElementById('district-select');
   const input  = document.getElementById('district-input');
@@ -791,9 +799,12 @@ async function generateCard() {
   canvas.width = W; canvas.height = H;
 
   // 等待字型載入完成，避免手機端字型跑掉
-  await document.fonts.load('400 90px "Anton"');
-  await document.fonts.load('600 88px "Oswald"');
-  await document.fonts.load('900 88px "Noto Sans TC"');
+  await Promise.all([
+    document.fonts.load('400 90px "Anton"', dateStr || '0123456789/'),
+    document.fonts.load('600 88px "Oswald"', current.phone || '0123456789-'),
+    document.fonts.load('900 88px "Noto Sans TC"', current.name || ' '),
+    document.fonts.load('500 50px "Noto Sans TC"', (current.branch || '') + district + houseType + ' ')
+  ]);
 
   // 載入底圖、業務照片、品牌 Logo
   setStatus('載入底圖中…');
